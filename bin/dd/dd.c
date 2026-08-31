@@ -93,12 +93,12 @@ volatile sig_atomic_t need_summary;
 volatile sig_atomic_t need_progress;
 
 int
-main(int argc __unused, char *argv[])
+main(int argc, char *argv[])
 {
 	struct itimerval itv = { { 1, 0 }, { 1, 0 } }; /* SIGALARM every second, if needed */
 
 	(void)setlocale(LC_CTYPE, "");
-	jcl(argv);
+	parseargs(argc,argv);
 	setup();
 
 	caph_cache_catpages();

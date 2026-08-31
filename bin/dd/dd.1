@@ -41,6 +41,25 @@
 .Sh SYNOPSIS
 .Nm
 .Op Ar operands ...
+.Nm
+.Op Ar --bs n
+.Op Ar --cbs n
+.Op Ar --conv fmt
+.Op Ar --count n
+.Op Ar --files n
+.Op Ar --fillchar c
+.Op Ar --ibs n
+.Op Ar --if file
+.Op Ar --iflag flags
+.Op Ar --iseek n
+.Op Ar --obs n
+.Op Ar --of file
+.Op Ar --oflag flags
+.Op Ar --oseek n
+.Op Ar --seek n
+.Op Ar --skip n
+.Op Ar --speed n
+.Op Ar --status value
 .Sh DESCRIPTION
 The
 .Nm
@@ -52,6 +71,13 @@ When finished,
 .Nm
 displays the number of complete and partial input and output blocks
 and truncated input records to the standard error output.
+.Pp
+Each long argument of the form
+.Cm --op
+.Ar arg
+is the same as the operand
+.Cm op Ns = Ns Ar arg
+, but long arguments and operands may not be used in combination.
 .Pp
 The following operands are available:
 .Bl -tag -width "of=file"
