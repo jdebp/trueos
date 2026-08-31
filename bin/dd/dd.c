@@ -86,10 +86,10 @@ char	fill_char;		/* Character to fill with if defined */
 volatile sig_atomic_t need_summary;
 
 int
-main(int argc __unused, char *argv[])
+main(int argc, char *argv[])
 {
 	(void)setlocale(LC_CTYPE, "");
-	jcl(argv);
+	parseargs(argc,argv);
 	setup();
 
 	(void)signal(SIGINFO, siginfo_handler);

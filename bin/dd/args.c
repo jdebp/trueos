@@ -48,6 +48,8 @@ __FBSDID("$FreeBSD$");
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
+#include <getopt.h>
+#include <stdio.h>
 
 #include "dd.h"
 #include "extern.h"
@@ -74,36 +76,42 @@ static const struct arg {
 	const char *name;
 	void (*f)(char *);
 	u_int set, noset;
+	const char *value_name;
+	const char *description;
 } args[] = {
-	{ "bs",		f_bs,		C_BS,	 C_BS|C_IBS|C_OBS|C_OSYNC },
-	{ "cbs",	f_cbs,		C_CBS,	 C_CBS },
-	{ "conv",	f_conv,		0,	 0 },
-	{ "count",	f_count,	C_COUNT, C_COUNT },
-	{ "files",	f_files,	C_FILES, C_FILES },
-	{ "fillchar",	f_fillchar,	C_FILL,	 C_FILL },
-	{ "ibs",	f_ibs,		C_IBS,	 C_BS|C_IBS },
-	{ "if",		f_if,		C_IF,	 C_IF },
-	{ "iseek",	f_skip,		C_SKIP,	 C_SKIP },
-	{ "obs",	f_obs,		C_OBS,	 C_BS|C_OBS },
-	{ "of",		f_of,		C_OF,	 C_OF },
-	{ "oseek",	f_seek,		C_SEEK,	 C_SEEK },
-	{ "seek",	f_seek,		C_SEEK,	 C_SEEK },
-	{ "skip",	f_skip,		C_SKIP,	 C_SKIP },
-	{ "status",	f_status,	C_STATUS,C_STATUS },
+	{ "bs",		f_bs,		C_BS,	 C_BS|C_IBS|C_OBS|C_OSYNC,	"num",		"blocksize (input and output)",	},
+	{ "cbs",	f_cbs,		C_CBS,	 C_CBS,				"num",		"conversion blocksize",		},
+	{ "conv",	f_conv,		0,	 0,				"flags",	"conversion mode",		},
+	{ "count",	f_count,	C_COUNT, C_COUNT,			"num",		"block count",			},
+	{ "files",	f_files,	C_FILES, C_FILES,			"num",		"number of files",		},
+	{ "fillchar",	f_fillchar,	C_FILL,	 C_FILL,			"char",		"padding character",		},
+	{ "ibs",	f_ibs,		C_IBS,	 C_BS|C_IBS,			"num",		"input block size",		},
+	{ "if",		f_if,		C_IF,	 C_IF,				"filename",	"input file",			},
+	{ "iseek",	f_skip,		C_SKIP,	 C_SKIP,			"num",		"input skip amount",		},
+	{ "obs",	f_obs,		C_OBS,	 C_BS|C_OBS,			"num",		"output block size",		},
+	{ "of",		f_of,		C_OF,	 C_OF,				"filename",	"output file",			},
+	{ "oseek",	f_seek,		C_SEEK,	 C_SEEK,			"num",		"output seek amount",		},
+	{ "seek",	f_seek,		C_SEEK,	 C_SEEK,			"num",		"output seek amount",		},
+	{ "skip",	f_skip,		C_SKIP,	 C_SKIP,			"num",		"input skip amount",		},
+	{ "status",	f_status,	C_STATUS,C_STATUS,			"flags",	"status report flags",		},
 };
 
 static char *oper;
 
+static void 
+init_options()
+{
+	in.dbsz = out.dbsz = 512;
+}
+
 /*
  * args -- parse JCL syntax of dd.
  */
-void
+static void
 jcl(char **argv)
 {
 	struct arg *ap, tmp;
 	char *arg;
-
-	in.dbsz = out.dbsz = 512;
 
 	while ((oper = *++argv) != NULL) {
 		if ((oper = strdup(oper)) == NULL)
@@ -124,7 +132,11 @@ jcl(char **argv)
 		ddflags |= ap->set;
 		ap->f(arg);
 	}
+}
 
+static void
+check_options()
+{
 	/* Final sanity checks. */
 
 	if (ddflags & C_BS) {
@@ -173,6 +185,117 @@ jcl(char **argv)
 	    out.offset > OFF_MAX / (ssize_t)out.dbsz)
 		errx(1, "seek offsets cannot be larger than %jd",
 		    (intmax_t)OFF_MAX);
+}
+
+static const char
+short_options[] = "";
+
+static int long_flag = 0;
+#define L(s,n) { (s), required_argument, &long_flag, (n) }
+static struct option
+long_options[] = {
+	{ "help", no_argument, NULL, sizeof(args)/sizeof(*args) + 1 },
+	L("block-size",			0),
+	L("bs",				0),
+	L("conversion-block-size",	1),
+	L("cbs",			1),
+	L("conversion",			2),
+	L("conv",			2),
+	L("count",			3),
+	L("files",			4),
+	L("fill-character",		5),
+	L("fillchar",			5),
+	L("input-block-size",		6),
+	L("ibs",			6),
+	L("input-file",			7),
+	L("if",				7),
+	L("input-skip",			8),
+	L("iseek",			8),
+	L("output-block-size",		9),
+	L("obs",			9),
+	L("output-file",		10),
+	L("of",				10),
+	L("output-seek",		11),
+	L("oseek",			11),
+	L("seek",			12),
+	L("skip",			13),
+	L("status",			14),
+	{ NULL, 0, NULL, 0 }
+};
+#undef L
+
+static void
+usage()
+{
+	const struct option *op;
+	const struct arg *ap;
+
+	(void)fputs("usage: dd", stderr);
+	for (ap = args; ap->name; ++ap) {
+		(void)fprintf(stderr, " [%s=%s]", ap->name, ap->value_name);
+	}
+	(void)fputs("\n", stderr);
+	(void)fputs("       dd", stderr);
+	for (op = long_options; op->name; ++op) {
+		if ((size_t)op->val >= sizeof(args)/sizeof(*args)) continue;
+		ap = args + op->val;
+		(void)fprintf(stderr, " [--%s %s]", op->name, ap->value_name);
+	}
+	(void)fputs("\n", stderr);
+}
+
+static void
+help()
+{
+	const struct option *op;
+
+	usage();
+	(void)fputs("\n", stderr);
+	for (op = long_options; op->name; ++op) {
+		if ((size_t)op->val >= sizeof(args)/sizeof(*args)) continue;
+		const struct arg * ap = args + op->val;
+		(void)fprintf(stderr, " --%s=%s\t%s\n", op->name, ap->value_name, ap->description);
+	}
+}
+
+void
+parseargs(int argc, char ** argv)
+{
+	int seen_opt = 0;
+	int c;
+	const struct arg *ap;
+	char * arg;
+
+	init_options();
+	while ((c = getopt_long(argc, argv, short_options, long_options, NULL)) != -1) {
+		seen_opt = 1;
+		switch (c) {
+			case 0:
+				ap = &args[long_flag];
+				if (ddflags & ap->noset)
+					errx(1, "%s: illegal argument combination or already set", ap->name);
+				ddflags |= ap->set;
+				if ((arg = strdup(optarg)) == NULL)
+					errx(1, "unable to allocate space for the argument \"%s\"", optarg);
+				ap->f(arg);
+				break;
+			case sizeof(args)/sizeof(*args) + 1:
+				help();
+				exit(0);
+			default:
+				usage();
+				exit(1);
+		}
+	}
+	if (seen_opt) {
+		argc -= optind;
+		argv += optind;
+		if (argc)
+			errx(1, "unrecognized argument \"%s\"", *argv);
+	} else {
+		jcl(argv);
+	}
+	check_options();
 }
 
 static int
