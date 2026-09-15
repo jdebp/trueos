@@ -73,27 +73,28 @@ static uintmax_t get_num(const char *);
 static off_t	get_off_t(const char *);
 
 static const struct arg {
+	const char short_name;
 	const char *name;
 	void (*f)(char *);
 	u_int set, noset;
 	const char *value_name;
 	const char *description;
 } args[] = {
-	{ "bs",		f_bs,		C_BS,	 C_BS|C_IBS|C_OBS|C_OSYNC,	"num",		"blocksize (input and output)",	},
-	{ "cbs",	f_cbs,		C_CBS,	 C_CBS,				"num",		"conversion blocksize",		},
-	{ "conv",	f_conv,		0,	 0,				"flags",	"conversion mode",		},
-	{ "count",	f_count,	C_COUNT, C_COUNT,			"num",		"block count",			},
-	{ "files",	f_files,	C_FILES, C_FILES,			"num",		"number of files",		},
-	{ "fillchar",	f_fillchar,	C_FILL,	 C_FILL,			"char",		"padding character",		},
-	{ "ibs",	f_ibs,		C_IBS,	 C_BS|C_IBS,			"num",		"input block size",		},
-	{ "if",		f_if,		C_IF,	 C_IF,				"filename",	"input file",			},
-	{ "iseek",	f_skip,		C_SKIP,	 C_SKIP,			"num",		"input skip amount",		},
-	{ "obs",	f_obs,		C_OBS,	 C_BS|C_OBS,			"num",		"output block size",		},
-	{ "of",		f_of,		C_OF,	 C_OF,				"filename",	"output file",			},
-	{ "oseek",	f_seek,		C_SEEK,	 C_SEEK,			"num",		"output seek amount",		},
-	{ "seek",	f_seek,		C_SEEK,	 C_SEEK,			"num",		"output seek amount",		},
-	{ "skip",	f_skip,		C_SKIP,	 C_SKIP,			"num",		"input skip amount",		},
-	{ "status",	f_status,	C_STATUS,C_STATUS,			"flags",	"status report flags",		},
+	{ '\0',	"bs",		f_bs,		C_BS,	 C_BS|C_IBS|C_OBS|C_OSYNC,	"num",		"blocksize (input and output)",	},
+	{ '\0',	"cbs",		f_cbs,		C_CBS,	 C_CBS,				"num",		"conversion blocksize",		},
+	{ '\0',	"conv",		f_conv,		0,	 0,				"flags",	"conversion mode",		},
+	{ 'n',	"count",	f_count,	C_COUNT, C_COUNT,			"num",		"block count",			},
+	{ '\0',	"files",	f_files,	C_FILES, C_FILES,			"num",		"number of files",		},
+	{ '\0',	"fillchar",	f_fillchar,	C_FILL,	 C_FILL,			"char",		"padding character",		},
+	{ 'r',	"ibs",		f_ibs,		C_IBS,	 C_BS|C_IBS,			"num",		"input block size",		},
+	{ 'i',	"if",		f_if,		C_IF,	 C_IF,				"filename",	"input file",			},
+	{ 'I',	"iseek",	f_skip,		C_SKIP,	 C_SKIP,			"num",		"input skip amount",		},
+	{ 'w',	"obs",		f_obs,		C_OBS,	 C_BS|C_OBS,			"num",		"output block size",		},
+	{ 'o',	"of",		f_of,		C_OF,	 C_OF,				"filename",	"output file",			},
+	{ 'O',	"oseek",	f_seek,		C_SEEK,	 C_SEEK,			"num",		"output seek amount",		},
+	{ 'O',	"seek",		f_seek,		C_SEEK,	 C_SEEK,			"num",		"output seek amount",		},
+	{ 'I',	"skip",		f_skip,		C_SKIP,	 C_SKIP,			"num",		"input skip amount",		},
+	{ '\0',	"status",	f_status,	C_STATUS,C_STATUS,			"flags",	"status report flags",		},
 };
 
 static char *oper;
@@ -188,7 +189,7 @@ check_options()
 }
 
 static const char
-short_options[] = "";
+short_options[] = "n:r:w:i:o:I:O:";
 
 static int long_flag = 0;
 #define L(s,n) { (s), required_argument, &long_flag, (n) }
@@ -201,21 +202,21 @@ long_options[] = {
 	L("cbs",			1),
 	L("conversion",			2),
 	L("conv",			2),
-	L("count",			3),
+	L("count",			-3),
 	L("files",			4),
 	L("fill-character",		5),
 	L("fillchar",			5),
-	L("input-block-size",		6),
+	L("input-block-size",		-6),
 	L("ibs",			6),
-	L("input-file",			7),
+	L("input-file",			-7),
 	L("if",				7),
-	L("input-skip",			8),
+	L("input-skip",			-8),
 	L("iseek",			8),
-	L("output-block-size",		9),
+	L("output-block-size",		-9),
 	L("obs",			9),
-	L("output-file",		10),
+	L("output-file",		-10),
 	L("of",				10),
-	L("output-seek",		11),
+	L("output-seek",		-11),
 	L("oseek",			11),
 	L("seek",			12),
 	L("skip",			13),
@@ -231,15 +232,22 @@ usage()
 	const struct arg *ap;
 
 	(void)fputs("usage: dd", stderr);
-	for (ap = args; ap->name; ++ap) {
+	for (ap = args; ap < args + sizeof(args)/sizeof(*args); ++ap) {
 		(void)fprintf(stderr, " [%s=%s]", ap->name, ap->value_name);
 	}
 	(void)fputs("\n", stderr);
 	(void)fputs("       dd", stderr);
 	for (op = long_options; op->name; ++op) {
-		if ((size_t)op->val >= sizeof(args)/sizeof(*args)) continue;
-		ap = args + op->val;
+		int value = op->val, do_short_name = 0;
+		if (value < 0) {
+			value = -value;
+			do_short_name = 1;
+		}
+		if ((size_t)value >= sizeof(args)/sizeof(*args)) continue;
+		ap = args + value;
 		(void)fprintf(stderr, " [--%s %s]", op->name, ap->value_name);
+		if (do_short_name && ap->short_name)
+			(void)fprintf(stderr, " [-%c %s]", ap->short_name, ap->value_name);
 	}
 	(void)fputs("\n", stderr);
 }
@@ -248,13 +256,35 @@ static void
 help()
 {
 	const struct option *op;
+	const struct arg *ap;
+	int w = 0;
 
 	usage();
 	(void)fputs("\n", stderr);
 	for (op = long_options; op->name; ++op) {
-		if ((size_t)op->val >= sizeof(args)/sizeof(*args)) continue;
-		const struct arg * ap = args + op->val;
-		(void)fprintf(stderr, " --%s=%s\t%s\n", op->name, ap->value_name, ap->description);
+		int value = op->val, do_short_name = 0, n = 0;
+		if (value < 0) {
+			value = -value;
+			do_short_name = 1;
+		}
+		if ((size_t)value >= sizeof(args)/sizeof(*args)) continue;
+		ap = args + value;
+		if (do_short_name && ap->short_name) n += 4;
+		n += 4 + strlen(op->name) + strlen(ap->value_name);
+		if (n > w) w = n;
+	}
+	for (op = long_options; op->name; ++op) {
+		int value = op->val, do_short_name = 0, n = 0;
+		if (value < 0) {
+			value = -value;
+			do_short_name = 1;
+		}
+		if ((size_t)value >= sizeof(args)/sizeof(*args)) continue;
+		ap = args + value;
+		if (do_short_name && ap->short_name)
+			n += fprintf(stderr, " -%c,", ap->short_name);
+		n += fprintf(stderr, " --%s %s", op->name, ap->value_name);
+		(void)fprintf(stderr, "%*c %s\n", w - n + 1, ' ', ap->description);
 	}
 }
 
@@ -271,7 +301,8 @@ parseargs(int argc, char ** argv)
 		seen_opt = 1;
 		switch (c) {
 			case 0:
-				ap = &args[long_flag];
+				ap = &args[long_flag >= 0 ? long_flag : -long_flag];
+			common:
 				if (ddflags & ap->noset)
 					errx(1, "%s: illegal argument combination or already set", ap->name);
 				ddflags |= ap->set;
@@ -279,6 +310,13 @@ parseargs(int argc, char ** argv)
 					errx(1, "unable to allocate space for the argument \"%s\"", optarg);
 				ap->f(arg);
 				break;
+			case 'n':	ap = &args[3]; goto common;
+			case 'r':	ap = &args[6]; goto common;
+			case 'i':	ap = &args[7]; goto common;
+			case 'I':	ap = &args[8]; goto common;
+			case 'w':	ap = &args[9]; goto common;
+			case 'o':	ap = &args[10]; goto common;
+			case 'O':	ap = &args[11]; goto common;
 			case sizeof(args)/sizeof(*args) + 1:
 				help();
 				exit(0);
