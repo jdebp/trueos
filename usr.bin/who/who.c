@@ -217,6 +217,10 @@ ttystat(char *line)
 	(void)snprintf(ttybuf, sizeof(ttybuf), "%s%s", _PATH_DEV, line);
 	if (stat(ttybuf, &sb) == 0) {
 		return (0);
+	}
+	(void)snprintf(ttybuf, sizeof(ttybuf), "%s%s", "/run" _PATH_DEV, line);
+	if (stat(ttybuf, &sb) == 0) {
+		return (0);
 	} else
 		return (-1);
 }
